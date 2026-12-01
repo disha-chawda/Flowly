@@ -191,7 +191,7 @@ Ground rules for every task:
   - Ensure all tests pass, including `tests/unit/test_ics_boundary.py` over every core module, and ask the user if questions arise.
 
 - [ ] 11. Implement persistence and the import service
-  - [ ] 11.1 Add import methods to `CommitmentRepository`
+  - [x] 11.1 Add import methods to `CommitmentRepository`
     - `get_by_import_keys(keys)` querying in chunks of 500, and `apply_import(new, changed)` that adds new rows, sets title/start/end on changed rows, commits once, and rolls back and re-raises on any error (Design §6.3). Existing methods unchanged.
     - New test file `tests/unit/test_commitment_repository_import.py` (in-memory SQLite): lookup across more than 500 keys; manual rows are never returned; a forced failure (e.g. a duplicate `import_key` in `new`) leaves the table exactly as before; updated rows keep `id`, `created_at`, and `source`.
     - _Requirements: 5.5, 9.3, 11.1, 11.2; Design §6.3_
