@@ -130,23 +130,23 @@ Ground rules for every task:
     - **Validates: Requirements 2.5, 2.10, 8.1**
     - New file `tests/unit/test_ics_content_property.py`; `hypothesis`, min 100 iterations each. A test helper serializes generated events with escaping and 75-octet folding. Tags: `Feature: calendar-import, Property 1: Content-line round trip` and `Feature: calendar-import, Property 15: Robustness`.
 
-- [ ] 8. Implement event normalization (`app/ics/events.py`)
-  - [ ] 8.1 Implement the non-recurring pipeline
+- [x] 8. Implement event normalization (`app/ics/events.py`)
+  - [x] 8.1 Implement the non-recurring pipeline
     - `normalize_events(doc, upload_zone, reference, limits)`: reject a naive `reference`; compute the window; group events by UID; run pipeline rows 1–7, 9, and 11–13 for events without `RRULE` or `RECURRENCE-ID` (title rules, `DTEND`/`DURATION`/zero-length end, floating/zoned mix, conversion, `dst_overlap`, `S|<uid>` keys, `duplicate`, and the 2,000-record limit counted as records are emitted). Skipped items carry UID, title, and start when known.
     - New test file `tests/unit/test_ics_events_single.py`: one example per reason (`malformed_event`, `missing_uid`, `cancelled`, `missing_start`, `all_day`, `unknown_timezone`, `invalid_interval`, `dst_overlap`, `duplicate`); `Untitled event`; a 250-character title is cut to 200 and trimmed; `DURATION:P1D` across a DST change; `DTSTART` and `DTEND` in different zones; `X-WR-TIMEZONE` and a `VTIMEZONE` block change nothing; a naive `reference` raises `ValueError`.
     - _Requirements: 2.6, 3.1–3.6, 3.10–3.13, 4.5, 4.7, 5.3, 5.11, 5.12, 7.1, 7.2, 8.1–8.7, 8.9, 10.3; Design §4.4, §4.5_
 
-  - [ ] 8.2 Add the past-event rule and aggregate entry
+  - [x] 8.2 Add the past-event rule and aggregate entry
     - Add pipeline row 10 for non-recurring events: `end_local <= window_start` increments a `past_events` counter and emits nothing; after all events, append one `SkippedItem(reason=PAST_EVENT, count=N, uid=None, title=None, start=None)` with the cutoff message when `N > 0`, placed last among parser skips.
     - New test file `tests/unit/test_ics_events_past.py`: an event ending exactly at `window_start` is past; ending one second later is imported; yesterday-to-tomorrow is imported; two years ahead is imported; 3,000 past events plus 10 current give 10 records and one `past_event` entry with `count` 3,000 and no limit error; an old all-day event is reported as `all_day`; an old fold-crossing event is counted as past, not `dst_overlap`.
     - _Requirements: 2.6, 6.12, 6.13, 10.3, 10.5; Design §4.4, §4.5_
 
-  - [ ] 8.3 Add the recurring branch
+  - [x] 8.3 Add the recurring branch
     - For masters with `RRULE`: map rule problems to `malformed_event`/`unsupported_recurrence`; convert `UNTIL`, `EXDATE`, and `RDATE` to source wall time per Design §5.4; compute `lo`/`hi` from the window with the 2-day margin; call `expand` with the shared budget; build `R|<stamp>|<uid>` keys; apply overrides (their own skip checks, `cancelled`, `RANGE=THISANDFUTURE`); give `DTEND` series their exact duration; filter by the window; run rows 11–13 (not row 10); process unconsumed and orphan overrides as standalone occurrences; add `outside_window` when a series yields nothing; keep the Design §4.5 order.
     - New test file `tests/unit/test_ics_events_recurring.py`: weekly `America/Toronto` class across the November DST change stays at 09:00 local in an `America/Toronto` upload and moves by an hour in a `UTC` upload; an override that moves one occurrence keeps its key; a cancelled override is `cancelled`; `THISANDFUTURE` is skipped and the series imports unmodified; an orphan override imports; a series ending before the window gives `outside_window`; more than one `RRULE` gives `unsupported_recurrence`; a floating series keeps floating keys; Google-style and Outlook-style fixtures (Windows `TZID`s plus an ignored `VTIMEZONE`) produce the expected records.
     - _Requirements: 3.3, 4.3, 5.3, 5.4, 6.1–6.11, 6.14, 7.2; Design §4.5, §5.4_
 
-  - [ ] 8.4 Write property tests for time-zone behavior at file level
+  - [x]  8.4 Write property tests for time-zone behavior at file level
     - **Property 2: Floating invariance**
     - **Property 3: Zone equivalence**
     - **Property 4: Windows name equivalence**
@@ -154,7 +154,7 @@ Ground rules for every task:
     - **Validates: Requirements 3.2–3.5, 3.10, 4.6**
     - New file `tests/unit/test_ics_events_zone_property.py`; `hypothesis`, min 100 iterations each. Tag each, e.g. `Feature: calendar-import, Property 4: Windows name equivalence`.
 
-  - [ ] 8.5 Write property tests for record and recurrence invariants
+  - [x] 8.5 Write property tests for record and recurrence invariants
     - **Property 8: Fold overlap is skipped, never inverted**
     - **Property 11: Recurrence invariants**
     - **Property 12: Key independence**
@@ -162,7 +162,7 @@ Ground rules for every task:
     - **Validates: Requirements 4.5, 5.4, 5.12, 6.1–6.3, 8.1–8.3, 8.9**
     - New file `tests/unit/test_ics_events_invariants_property.py`; `hypothesis`, min 100 iterations each. Tag each with its property line.
 
-  - [ ] 8.6 Write property tests for limits, past events, robustness, and determinism
+  - [x] 8.6 Write property tests for limits, past events, robustness, and determinism
     - **Property 14: Limits are enforced during expansion**
     - **Property 15: Robustness** (normalizer half)
     - **Property 17: Determinism**
@@ -171,23 +171,23 @@ Ground rules for every task:
     - New file `tests/unit/test_ics_events_limits_property.py`; `hypothesis`, min 100 iterations each. For Property 14, use instrumented counters (records emitted, dates examined) to show expansion stops at 2,001 records or at the budget. Include the fixed example of 12 daily series over 180 days (2,160 records) being rejected. Tag each with its property line.
 
     
-  - [ ] 8.7 Skip RDATE-without-RRULE events as unsupported_recurrence
+  - [x] 8.7 Skip RDATE-without-RRULE events as unsupported_recurrence
     - An event with RDATE but no RRULE is skipped as one `unsupported_recurrence` entry with a clear message, instead of importing as a single event with the extra dates ignored. The check runs after the existing checks, so cancelled, all_day, unknown_timezone and the others still take precedence. Overrides sharing its UID are dropped with it, as for a skipped recurring series.
     - Update Requirement 6, Criterion 10 and Design §4.5 row 8 and the §5.2 table to match. Add one test to `tests/unit/test_ics_events_recurring.py`. Renumber nothing.
     - _Requirements: 6.10; Design §4.5, §5.2_
 
-- [ ] 9. Implement matching (`app/ics/matching.py`)
-  - [ ] 9.1 Implement `plan_import`
+- [x] 9. Implement matching (`app/ics/matching.py`)
+  - [x] 9.1 Implement `plan_import`
     - `StoredImport`, `ImportPlan`, and `plan_import(records, stored)` as in Design §6.1: create when the key is new, `unchanged` (`SkippedItem`, "Already up to date.") when title/start/end are equal, update otherwise; keep record order.
     - New test file `tests/unit/test_ics_matching.py`: one example of each outcome; a change to only `end` is an update; record order is kept.
     - _Requirements: 5.5, 5.6, 5.7, 5.8, 12.5; Design §6.1_
 
-  - [ ] 9.2 Write property test for matching
+  - [x] 9.2 Write property test for matching
     - **Property 16: Matching partition and idempotence**
     - **Validates: Requirements 5.5–5.7, 5.13**
     - New file `tests/unit/test_ics_matching_property.py`; `hypothesis`, min 100 iterations. Tag: `Feature: calendar-import, Property 16: Matching partition and idempotence`.
 
-- [ ] 10. Checkpoint — pure `app/ics` core verified
+- [x] 10. Checkpoint — pure `app/ics` core verified
   - Ensure all tests pass, including `tests/unit/test_ics_boundary.py` over every core module, and ask the user if questions arise.
 
 - [ ] 11. Implement persistence and the import service
