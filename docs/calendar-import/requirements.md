@@ -263,8 +263,10 @@ stored; the Commitment model stays a single interval.
    skipped with reason `cancelled`.
 9. IF an override uses `RANGE=THISANDFUTURE`, THEN THE system SHALL skip that override with reason
    `unsupported_recurrence` and import the series' occurrences without it.
-10. IF an `RRULE` uses any other `FREQ` or part, or an event has more than one `RRULE`, THEN THE
-    system SHALL skip the whole series with reason `unsupported_recurrence`.
+10. IF an `RRULE` uses any other `FREQ` or part, an event has more than one `RRULE`, or an event
+    has `RDATE` but no `RRULE`, THEN THE system SHALL skip the whole series, including overrides
+    that share its UID, as one entry with reason `unsupported_recurrence`. Earlier checks (such as
+    `cancelled`, `all_day`, or `unknown_timezone`) take precedence.
 11. IF a supported series has no occurrences inside the import window, THEN THE system SHALL report
     one skipped entry with reason `outside_window`.
 12. Non-recurring events SHALL NOT be expanded or limited by the import window end. A non-recurring

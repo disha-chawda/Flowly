@@ -80,6 +80,7 @@ flowchart TD
 | `app/data/commitment_repository.py` | Add `get_by_import_keys`, `apply_import`. |
 | `app/domain/enums.py` | Add `Source.ICS_IMPORT = "ics_import"`. |
 | `app/schemas/commitment.py` | `CommitmentCreate` rejects any `source` other than `manual`. |
+| `app/schemas/task.py` | `TaskCreate` rejects any `source` other than `manual`. |
 | `frontend/index.html`, `app.js`, `styles.css` | Import form, summary, "Imported" badge. |
 | `README.md` | "Calendar import" section; architecture table row for `app/ics/`. |
 | `requirements.txt` | Add `python-multipart`, `tzdata`, `python-dateutil` (pinned). |
@@ -407,8 +408,10 @@ def to_local(wall: datetime, source: ZoneInfo | None, upload: ZoneInfo) -> datet
     if source is None:                       # floating: keep as written
         return wall
     aware = wall.replace(tzinfo=source, fold=0)
-    return aware.astimezone(upload).replace(tzinfo=None)
+    return aware.astimezone(timezone.utc).astimezone(upload).replace(tzinfo=None)
 ```
+
+The value converts through UTC first because `astimezone()` returns its input unchanged when the source and upload zone are the same zone object, which would skip the DST gap shift.
 
 `fold=0` gives exactly the RFC 5545 §3.3.5 rules, which I confirmed with `zoneinfo`:
 
@@ -450,7 +453,7 @@ the checks below in order, and the first check that fails produces the skip reas
 | 5 | `DTSTART` is a DATE | `all_day` |
 | 6 | Any `TZID` on `DTSTART`, `DTEND`, `EXDATE`, `RDATE`, `RECURRENCE-ID` unresolved | `unknown_timezone` |
 | 7 | End computed and compared before conversion (instants for zoned, wall times for floating) | `invalid_interval` |
-| 8 | `RRULE` present → §5 (may yield `unsupported_recurrence`, `outside_window`, per-occurrence skips) | — |
+| 8 | `RRULE` present → §5 (may yield `unsupported_recurrence`, `outside_window`, per-occurrence skips). `RDATE` without `RRULE` → skipped as one entry; overrides with its UID are dropped with it | — / `unsupported_recurrence` |
 | 9 | Convert start and end to upload-local | — |
 | 10 | Non-recurring only: `end_local <= window_start` | `past_event` (counted, not listed; see below) |
 | 11 | `end_local <= start_local` | `dst_overlap` |
@@ -509,7 +512,7 @@ and stable, and its only use is as a reference in tests.
 | Syntax error, repeated part, `COUNT` and `UNTIL` together, `INTERVAL < 1`, `COUNT < 1`, out-of-range number | `malformed_event` |
 | `FREQ` not in `DAILY`/`WEEKLY`/`MONTHLY`/`YEARLY`, or any part outside `FREQ`, `INTERVAL`, `COUNT`, `UNTIL`, `BYDAY`, `BYMONTHDAY`, `BYMONTH`, `WKST` | `unsupported_recurrence` |
 | Ordinal `BYDAY` (e.g. `2MO`) with `DAILY` or `WEEKLY`; `BYMONTHDAY` with `WEEKLY` (not defined by RFC 5545) | `unsupported_recurrence` |
-| More than one `RRULE`; `RDATE;VALUE=PERIOD`; override with `RANGE=THISANDFUTURE` | `unsupported_recurrence` (the last one skips only the override) |
+| More than one `RRULE`; `RDATE;VALUE=PERIOD`; `RDATE` without `RRULE`; override with `RANGE=THISANDFUTURE` | `unsupported_recurrence` (the last one skips only the override) |
 
 Ranges: `BYMONTHDAY` ±1..31; `BYMONTH` 1..12. `BYDAY` ordinals are ±1..5 for `MONTHLY` and for
 `YEARLY` with `BYMONTH`, and ±1..53 for `YEARLY` without it.
@@ -715,10 +718,13 @@ def check_schema(engine) -> None:
 to start with a clear message (Requirement 14.3). The existing tests never enter `lifespan`,
 because they don't use `TestClient` as a context manager, so they are unaffected.
 
-## 8. Keeping `POST /commitments` Manual-Only
+## 8. Keeping `POST /commitments` and `POST /tasks` Manual-Only
 
 Adding `ICS_IMPORT` to `Source` would otherwise let clients create rows with
-`"source": "ics_import"`. `CommitmentCreate` gets a validator:
+`"source": "ics_import"`. `TaskCreate` in `app/schemas/task.py` declares
+`source: Source = Source.MANUAL` with the same `Source` enum, so the new value would open
+`POST /tasks` as well, which returned 422 for it before. `CommitmentCreate` and `TaskCreate` both
+get the same validator:
 
 ```python
 @field_validator("source")
@@ -729,8 +735,9 @@ def _manual_only(cls, value: Source) -> Source:
     return value
 ```
 
-The existing tests still pass. `source="manual"` is accepted, and `"calendar"` is still rejected
-by enum parsing before this validator runs (Requirement 9.4, 16.1).
+The existing tests still pass. On both schemas `source="manual"` is accepted, and `"calendar"` is
+still rejected by enum parsing before this validator runs (Requirement 9.4, 16.1). `TaskUpdate`
+and `CommitmentUpdate` have no `source` field, so updates cannot change it.
 
 ## 9. Frontend
 
@@ -1000,8 +1007,9 @@ The existing tests are not modified (Requirement 16.1).
   - A different `timezone` updates zoned events and leaves floating ones.
   - An imported event that has become past (the reference time is moved forward) is reported in the
     `past_event` count, and its stored commitment is unchanged.
-- **Source and editing:** `POST /commitments` with `source: "ics_import"` gives 422; `PUT` on an
-  imported row keeps `source`; `GET /commitments` has no `import_key` field.
+- **Source and editing:** `POST /commitments` and `POST /tasks` with `source: "ics_import"` each give
+  422 and store nothing; `PUT` on an imported row keeps `source`; `GET /commitments` has no
+  `import_key` field.
 - **Workload:** imported commitments count toward `/dashboard/workload` exactly like manual ones.
 
 ## Requirements Traceability
