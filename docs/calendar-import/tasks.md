@@ -196,7 +196,7 @@ Ground rules for every task:
     - New test file `tests/unit/test_commitment_repository_import.py` (in-memory SQLite): lookup across more than 500 keys; manual rows are never returned; a forced failure (e.g. a duplicate `import_key` in `new`) leaves the table exactly as before; updated rows keep `id`, `created_at`, and `source`.
     - _Requirements: 5.5, 9.3, 11.1, 11.2; Design §6.3_
 
-  - [ ] 11.2 Implement `app/schemas/calendar_import.py`
+  - [x] 11.2 Implement `app/schemas/calendar_import.py`
     - `SkippedItemRead` (with `count`) and `ImportSummary` as in Design §3.3, with `reason` typed as `SkipReason`.
     - Extend coverage with a small test in a new file `tests/unit/test_calendar_import_schemas.py`: a `past_event` item with null fields serializes as in the Design §3.3 example.
     - _Requirements: 10.1–10.6; Design §3.3_
